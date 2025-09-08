@@ -5,12 +5,15 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { User } from './entities/user.entity';
 import * as bcrypt from 'bcryptjs';
 import { LoginUserDto } from './dto/login-user.dto';
+import { JwtPayload } from './interfaces/jwt-payload.interface';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class AuthService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>, // Assuming you are using TypeORM
+    private readonly jwtService: JwtService
   ){}
 
   async create(createUserDto: CreateUserDto) {
@@ -33,11 +36,11 @@ export class AuthService {
   }
   
   async login(loginUserDto: LoginUserDto) {
-    try{
+    
       const { email, password } = loginUserDto; // Extract email and password from the DTO
 
-      const user = await this.userRepository.findOne({ where: { email } , select:{email:true,password:true}}); // Find the user by email
-
+      const user = await this.userRepository.findOne({ where: { email } , select:{email:true,password:true,id:true}}); // Find the user by email
+      console.log({user})
       if (!user) {
         throw new UnauthorizedException('Invalid credentials (email)'); // If user not found, throw an error
       }
@@ -46,11 +49,18 @@ export class AuthService {
         throw new BadRequestException('Invalid credentials (password)'); // If password does not match, throw an error
       }
 
-     
-      return user; // Return the user information
-    }catch(error){
-      this.handleDBErrors(error); // Handle any database errors
+    
+      return {...user, token: this.getJwtToken({id:user.id})}; // Return the user information
     }
+    async checkAuthStatus(user:User){ 
+      return {
+        ...user,
+        token: this.getJwtToken({id:user.id})
+      }
+    }
+  private getJwtToken(payload: JwtPayload){
+    const token = this.jwtService.sign(payload);
+    return token;
   }
 
   private handleDBErrors(error: any): never {

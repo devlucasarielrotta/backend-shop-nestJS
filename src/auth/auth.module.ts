@@ -5,19 +5,35 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { User } from './entities/user.entity';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, JwtStrategy],
   imports: [TypeOrmModule.forFeature([User]),
-  PassportModule.register({
-    defaultStrategy: 'jwt', // Default strategy for authentication
-    session: false, // Disable session support
-  }), 
-  JwtModule.register({
-    secret: process.env.JWT_SECRET ,
-    signOptions: { expiresIn: '1h' }, // Token expiration time
-  })], // Assuming you have a User entity
-  exports: [TypeOrmModule], // Exporting AuthService if needed in other modules
+    ConfigModule,
+    PassportModule.register({
+      defaultStrategy: 'jwt', // Default strategy for authentication
+      session: false, // Disable session support
+    }), 
+
+    JwtModule.registerAsync({
+      imports:[ConfigModule],
+      inject:[ConfigService],
+      useFactory:(configService:ConfigService) => {
+        // console.log(configService.get('JWT_SECRET'))
+        return {
+          secret: configService.get('JWT_SECRET') ,
+          signOptions: { expiresIn: '1d' }, // Token expiration time
+        }
+      }
+    })
+  ],
+  // JwtModule.register({
+  // 
+  // })], // Assuming you have a User entity
+  
+  exports: [TypeOrmModule, JwtStrategy, PassportModule,JwtModule], // Exporting AuthService if needed in other modules
 })
 export class AuthModule {}
